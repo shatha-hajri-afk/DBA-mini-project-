@@ -1,0 +1,227 @@
+  =========================================================
+   TASK 2(a) – CREATE USER, ROLE AND PROFILE
+   Run these commands using an administrator account
+   ========================================================= 
+
+CREATE USER STUDENT27 IDENTIFIED BY your_password;
+
+CREATE ROLE STUDENT27_ROLE;
+
+GRANT CREATE TABLE TO STUDENT27_ROLE;
+
+GRANT CREATE VIEW TO STUDENT27_ROLE;
+
+GRANT CREATE SESSION TO STUDENT27_ROLE;
+
+GRANT CREATE SEQUENCE TO STUDENT27_ROLE;
+
+GRANT STUDENT27_ROLE TO STUDENT27;
+
+CREATE PROFILE STUDENT27_PROFILE LIMIT
+SESSIONS_PER_USER 2
+FAILED_LOGIN_ATTEMPTS 3;
+
+ALTER USER STUDENT27 PROFILE STUDENT27_PROFILE;
+
+ALTER USER STUDENT27 IDENTIFIED BY new_password;
+
+
+ Verify the user and profile 
+
+SELECT USERNAME, ACCOUNT_STATUS, PROFILE
+FROM DBA_USERS
+WHERE USERNAME = 'STUDENT27';
+
+SELECT PROFILE, RESOURCE_NAME, LIMIT
+FROM DBA_PROFILES
+WHERE PROFILE = 'STUDENT27_PROFILE';
+
+
+ =========================================================
+   TASK 2(b) – CREATE TABLES IN ORACLE
+   Connect as STUDENT27 before running these commands.
+
+   NOTE: These are reconstructed table definitions based
+   on the columns used in your view. Check against your
+   original screenshots before running them.
+   ========================================================= 
+
+CREATE TABLE STUDENTS (
+    STUDENT_ID NUMBER PRIMARY KEY,
+    STUDENT_NAME VARCHAR2(100),
+    EMAIL VARCHAR2(100),
+    PHONE VARCHAR2(20),
+    PROGRAM VARCHAR2(100)
+);
+
+CREATE TABLE MODULES (
+    MODULE_ID NUMBER PRIMARY KEY,
+    MODULE_NAME VARCHAR2(100),
+    CREDIT_HOURS NUMBER
+);
+
+CREATE TABLE ENROLLMENTS (
+    ENROLLMENT_ID NUMBER PRIMARY KEY,
+    STUDENT_ID NUMBER,
+    MODULE_ID NUMBER,
+    SEMESTER VARCHAR2(50),
+    STATUS VARCHAR2(50),
+    CONSTRAINT FK_ENROLL_STUDENT
+        FOREIGN KEY (STUDENT_ID)
+        REFERENCES STUDENTS(STUDENT_ID),
+    CONSTRAINT FK_ENROLL_MODULE
+        FOREIGN KEY (MODULE_ID)
+        REFERENCES MODULES(MODULE_ID)
+);
+
+
+ =========================================================
+   TASK 2(b) – SQL*LOADER
+   Run these commands in Windows Command Prompt.
+   Make sure you are inside the folder containing the
+   .ctl files and CSV files.
+   ========================================================= 
+
+
+"C:\oraclexe\app\oracle\product\10.2.0\server\BIN\sqlldr.exe" userid=STUDENT27 control=students.ctl
+
+"C:\oraclexe\app\oracle\product\10.2.0\server\BIN\sqlldr.exe" userid=STUDENT27 control=modules.ctl
+
+"C:\oraclexe\app\oracle\product\10.2.0\server\BIN\sqlldr.exe" userid=STUDENT27 control=enrollments.ctl
+
+
+
+  =========================================================
+   TASK 2(b) – VERIFY IMPORTED DATA
+   Run in SQL*Plus as STUDENT27
+   ========================================================= 
+
+COMMIT;
+
+SELECT * FROM STUDENTS;
+
+SELECT * FROM MODULES;
+
+SELECT * FROM ENROLLMENTS;
+
+
+ =========================================================
+   TASK 2(b) – CREATE COMPLEX VIEW
+   The view joins the three tables and does not show
+   student email or phone information.
+   ========================================================= 
+
+CREATE OR REPLACE VIEW STUDENT_ENROLLMENT_VIEW AS
+SELECT
+    s.STUDENT_ID,
+    s.STUDENT_NAME,
+    s.PROGRAM,
+    m.MODULE_NAME,
+    m.CREDIT_HOURS,
+    e.SEMESTER,
+    e.STATUS
+FROM STUDENTS s
+JOIN ENROLLMENTS e
+    ON s.STUDENT_ID = e.STUDENT_ID
+JOIN MODULES m
+    ON e.MODULE_ID = m.MODULE_ID;
+
+
+ Display the view 
+
+SELECT * FROM STUDENT_ENROLLMENT_VIEW;
+
+
+  =========================================================
+   TASK 2(c) – FLASK AND SQLITE
+   The following is the SQL view used in the SQLite database.
+   ========================================================= 
+
+CREATE VIEW student_enrollment_view AS
+SELECT
+    s.student_id,
+    s.student_name,
+    s.program,
+    m.module_name,
+    m.credit_hours,
+    e.semester,
+    e.status
+FROM students s
+JOIN enrollments e
+    ON s.student_id = e.student_id
+JOIN modules m
+    ON e.module_id = m.module_id;
+
+
+ =========================================================
+   TASK 2(c) – RUN THE FLASK APPLICATION
+   Run in Command Prompt from the project folder.
+   ========================================================= 
+
+
+python app.py
+
+Open Chrome at:
+http://127.0.0.1:5000
+
+
+
+   =========================================================
+   TASK 2(d) – ORACLE BACKUP AND RECOVERY
+   Create the backup directory using SQL*Plus.
+   The physical C:\MEC_BACKUP folder must already exist
+   on the database server.
+   ========================================================= 
+
+CREATE OR REPLACE DIRECTORY MEC_BACKUP_DIR
+AS 'C:\MEC_BACKUP';
+
+GRANT READ, WRITE ON DIRECTORY MEC_BACKUP_DIR
+TO STUDENT27;
+
+
+ =========================================================
+   TASK 2(d) – EXPORT DATABASE BACKUP
+   Run in Windows Command Prompt, not SQL*Plus.
+   Replace password with the STUDENT27 password.
+   ========================================================= 
+
+
+expdp STUDENT27/password DIRECTORY=MEC_BACKUP_DIR DUMPFILE=MEC_BACKUP.dmp LOGFILE=backup.log SCHEMAS=STUDENT27
+
+
+
+ =========================================================
+   TASK 2(d) – SIMULATE DATA LOSS
+   Run in SQL*Plus as STUDENT27.
+   ========================================================= 
+
+DELETE FROM STUDENTS
+WHERE STUDENT_ID = 3;
+
+COMMIT;
+
+
+ Check the table after deletion 
+
+SELECT * FROM STUDENTS;
+
+
+   =========================================================
+   TASK 2(d) – IMPORT AND RESTORE THE TABLE
+   Run in Windows Command Prompt.
+   ========================================================= 
+
+
+impdp STUDENT27/password DIRECTORY=MEC_BACKUP_DIR DUMPFILE=MEC_BACKUP.dmp LOGFILE=restore.log TABLES=STUDENTS TABLE_EXISTS_ACTION=REPLACE
+
+
+
+ =========================================================
+   TASK 2(d) – VERIFY RESTORED DATA
+   Run in SQL*Plus as STUDENT27.
+   ========================================================= 
+
+SELECT * FROM STUDENTS;
+
+COMMIT;
